@@ -280,7 +280,21 @@ class EdgeRgbAppTerminal:
 
         # Apply defaults for keys not found in the file
         final_settings = DEFAULT_SETTINGS.copy() # Start with defaults
-        final_settings.update(loaded_settings) # Override with loaded values
+
+        # Validate and update with loaded values
+        for key, value in loaded_settings.items():
+            if key in DEFAULT_SETTINGS:
+                expected_type = type(DEFAULT_SETTINGS[key])
+                # Special case: Allow int for float fields.
+                if expected_type == float and isinstance(value, (int, float)):
+                    final_settings[key] = float(value)
+                elif isinstance(value, expected_type):
+                    final_settings[key] = value
+                else:
+                    print(f"WARNING: Invalid type for setting '{key}'. Expected {expected_type.__name__}, got {type(value).__name__}. Using default.")
+            else:
+                # If it's not in DEFAULT_SETTINGS, we skip it to ensure only validated settings are used.
+                pass
 
         # Explicitly remove keys we don't want to persist or load
         final_settings.pop("selected_monitors", None)
