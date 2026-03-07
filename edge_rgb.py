@@ -182,11 +182,9 @@ class LightingController(threading.Thread):
              traceback.print_exc()
              return None, []
 
-    def _get_color(self, segment_index, total_segments, current_hue_offset):
+    def _get_color(self, segment_index, total_segments, current_hue_offset, sat, bri):
         hue_fraction = segment_index / max(1, total_segments)
         hue = (current_hue_offset + hue_fraction) % 1.0
-        sat = max(0.0, min(1.0, self.settings.get("saturation", 1.0)))
-        bri = max(0.0, min(1.0, self.settings.get("brightness", 1.0)))
         r, g, b = colorsys.hsv_to_rgb(hue, sat, bri)
         return f'#{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}'
 
@@ -199,6 +197,9 @@ class LightingController(threading.Thread):
             hue_speed = self.settings.get("hue_speed", 0.005)
             self.hue_offset = (self.hue_offset + hue_speed) % 1.0
 
+            sat = max(0.0, min(1.0, self.settings.get("saturation", 1.0)))
+            bri = max(0.0, min(1.0, self.settings.get("brightness", 1.0)))
+
             for monitor_index, elements in list(self.monitor_elements.items()):
                 # No need to check selected_indices here, only created elements for selected ones
                 canvases = elements.get('canvases'); rect_ids = elements.get('rect_ids')
@@ -209,18 +210,18 @@ class LightingController(threading.Thread):
                 if not all(c and hasattr(c, 'winfo_exists') and c.winfo_exists() for c in canvases.values()): continue
 
                 current_segment = 0
-                def update_edge(edge, count, reverse_index=False):
+                def update_edge(edge, count, sat, bri, reverse_index=False):
                     nonlocal current_segment
                     rect_list = rect_ids.get(edge, []); canvas = canvases.get(edge)
                     if not canvas or not rect_list: return
                     for i in range(count):
                         list_index = (count - 1 - i) if reverse_index else i
                         if 0 <= list_index < len(rect_list):
-                            color = self._get_color(current_segment, total_segments, self.hue_offset)
+                            color = self._get_color(current_segment, total_segments, self.hue_offset, sat, bri)
                             if canvas.find_withtag(rect_list[list_index]): canvas.itemconfig(rect_list[list_index], fill=color)
                         current_segment += 1
-                update_edge('top', segments_h); update_edge('right', segments_v)
-                update_edge('bottom', segments_h, reverse_index=True); update_edge('left', segments_v, reverse_index=True)
+                update_edge('top', segments_h, sat, bri); update_edge('right', segments_v, sat, bri)
+                update_edge('bottom', segments_h, sat, bri, reverse_index=True); update_edge('left', segments_v, sat, bri, reverse_index=True)
 
             update_ms = self.settings.get("update_ms", 15)
             elapsed_ms = (time.perf_counter() - start_time) * 1000
