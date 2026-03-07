@@ -288,21 +288,6 @@ class EdgeRgbAppTerminal:
 
         return final_settings
 
-    def save_settings(self):
-        """Saves settings, excluding 'selected_monitors' and 'enabled'."""
-        print(f"DEBUG: save_settings() - Saving to '{SETTINGS_FILE}'")
-        settings_to_save = self.settings.copy()
-        settings_to_save.pop("selected_monitors", None)
-        settings_to_save.pop("enabled", None)
-
-        try:
-            with open(SETTINGS_FILE, 'w') as f:
-                json.dump(settings_to_save, f, indent=4)
-            print("DEBUG: save_settings() - Save successful.")
-        except Exception as e:
-            print(f"ERROR saving settings to {SETTINGS_FILE}: {e}")
-            traceback.print_exc()
-
     def select_monitors_terminal(self):
         """Displays monitors and prompts user for selection via terminal input."""
         print("\n--- Monitor Selection ---")
@@ -437,7 +422,6 @@ class EdgeRgbAppTerminal:
         print("DEBUG: shutdown() - Initiating shutdown...")
         self.stop_lighting()
         # Save other settings if desired?
-        # self.save_settings()
         print("Edge RGB application stopped.")
 
     def run(self):
