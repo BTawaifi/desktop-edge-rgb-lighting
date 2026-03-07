@@ -24,14 +24,10 @@ DEFAULT_SETTINGS = {
     "brightness": 1.0,
     "saturation": 1.0,
     "segment_len": 30,
+    "debug": True,
     # "enabled": True, # We'll assume enabled if run
     # "selected_monitors": [0] # This will be determined at runtime
 }
-
-# --- Lighting Controller Class (Mostly Unchanged) ---
-# [Keep the LightingController class exactly as it was in the previous full code listing]
-# ... (Including __init__, stop, _shutdown_tk, run, _create_monitor_lights, _create_edge_window, _get_color, update_colors)
-# Important: Make sure the debug prints inside LightingController are still present if you want detailed logs.
 
 class LightingController(threading.Thread):
     def __init__(self, settings, monitors, selected_indices):
@@ -42,31 +38,36 @@ class LightingController(threading.Thread):
         self._stop_event = threading.Event()
         self.tk_root = None
         self.monitor_elements = {} # Store canvases and rects per monitor
-        print("DEBUG: LightingController.__init__")
 
         # Apply defaults for non-monitor settings if missing
         for key, value in DEFAULT_SETTINGS.items():
             self.settings.setdefault(key, value)
 
+        self._debug_print("DEBUG: LightingController.__init__")
+
+    def _debug_print(self, message):
+        if self.settings.get("debug", False):
+            print(message)
+
     def stop(self):
-        print("DEBUG: LightingController.stop() called.")
+        self._debug_print("DEBUG: LightingController.stop() called.")
         self._stop_event.set()
         if self.tk_root:
-            print("DEBUG: LightingController.stop() - Scheduling _shutdown_tk.")
+            self._debug_print("DEBUG: LightingController.stop() - Scheduling _shutdown_tk.")
             self.tk_root.after(0, self._shutdown_tk)
         else:
-             print("DEBUG: LightingController.stop() - No tk_root to schedule shutdown for.")
+             self._debug_print("DEBUG: LightingController.stop() - No tk_root to schedule shutdown for.")
 
     def _shutdown_tk(self):
-        print("DEBUG: LightingController._shutdown_tk() called.")
+        self._debug_print("DEBUG: LightingController._shutdown_tk() called.")
         if self.tk_root:
-            print("DEBUG: LightingController._shutdown_tk() - Root exists, attempting quit/destroy.")
+            self._debug_print("DEBUG: LightingController._shutdown_tk() - Root exists, attempting quit/destroy.")
             try:
                 self.tk_root.quit()
                 self.tk_root.destroy()
-                print("DEBUG: LightingController._shutdown_tk() - Root quit and destroyed.")
+                self._debug_print("DEBUG: LightingController._shutdown_tk() - Root quit and destroyed.")
             except tk.TclError as e:
-                print(f"DEBUG: LightingController._shutdown_tk() - TclError during quit/destroy (normal if already closing): {e}")
+                self._debug_print(f"DEBUG: LightingController._shutdown_tk() - TclError during quit/destroy (normal if already closing): {e}")
                 pass
             except Exception as e:
                 print(f"ERROR: LightingController._shutdown_tk() - Unexpected error during quit/destroy: {e}")
@@ -75,19 +76,19 @@ class LightingController(threading.Thread):
                 self.tk_root = None
                 self.monitor_elements = {}
         else:
-             print("DEBUG: LightingController._shutdown_tk() - tk_root was already None.")
+             self._debug_print("DEBUG: LightingController._shutdown_tk() - tk_root was already None.")
 
     def run(self):
         """Main loop for the lighting thread."""
-        print("DEBUG: LightingController.run() - Thread started.")
+        self._debug_print("DEBUG: LightingController.run() - Thread started.")
         if not self.selected_indices:
-            print("DEBUG: LightingController.run() - Exiting: No monitors selected during startup.")
+            self._debug_print("DEBUG: LightingController.run() - Exiting: No monitors selected during startup.")
             return
 
-        print(f"DEBUG: LightingController.run() - Target monitor indices: {self.selected_indices}")
+        self._debug_print(f"DEBUG: LightingController.run() - Target monitor indices: {self.selected_indices}")
 
         try:
-            print("DEBUG: LightingController.run() - Creating Tk root.")
+            self._debug_print("DEBUG: LightingController.run() - Creating Tk root.")
             self.tk_root = tk.Tk()
             self.tk_root.withdraw()
 
@@ -95,7 +96,7 @@ class LightingController(threading.Thread):
             for i in self.selected_indices:
                 if 0 <= i < len(self.monitors):
                     monitor = self.monitors[i]
-                    print(f"DEBUG: LightingController.run() - Initializing lights for Monitor {i} ({monitor.width}x{monitor.height} at {monitor.x},{monitor.y})")
+                    self._debug_print(f"DEBUG: LightingController.run() - Initializing lights for Monitor {i} ({monitor.width}x{monitor.height} at {monitor.x},{monitor.y})")
                     self._create_monitor_lights(monitor, i)
                 else:
                     print(f"WARNING: LightingController.run() - Invalid monitor index {i} encountered (should have been caught earlier). Skipping.")
@@ -107,24 +108,24 @@ class LightingController(threading.Thread):
                 self.tk_root = None
                 return
 
-            print("DEBUG: LightingController.run() - Starting animation loop (scheduling update_colors).")
+            self._debug_print("DEBUG: LightingController.run() - Starting animation loop (scheduling update_colors).")
             self.hue_offset = 0.0
             self.tk_root.after(0, self.update_colors)
-            print("DEBUG: LightingController.run() - Starting Tkinter mainloop.")
+            self._debug_print("DEBUG: LightingController.run() - Starting Tkinter mainloop.")
             self.tk_root.mainloop()
-            print("DEBUG: LightingController.run() - Tkinter mainloop finished.")
+            self._debug_print("DEBUG: LightingController.run() - Tkinter mainloop finished.")
 
         except Exception as e:
             print(f"ERROR: LightingController.run() - Unhandled exception in thread: {e}")
             traceback.print_exc()
         finally:
-            print("DEBUG: LightingController.run() - Finally block reached, ensuring cleanup.")
+            self._debug_print("DEBUG: LightingController.run() - Finally block reached, ensuring cleanup.")
             if self.tk_root: self._shutdown_tk()
-            print("DEBUG: LightingController.run() - Thread finished.")
+            self._debug_print("DEBUG: LightingController.run() - Thread finished.")
 
     def _create_monitor_lights(self, monitor, monitor_index):
         """Creates the four edge windows for a specific monitor."""
-        print(f"DEBUG: LightingController._create_monitor_lights({monitor_index})")
+        self._debug_print(f"DEBUG: LightingController._create_monitor_lights({monitor_index})")
         thickness = self.settings.get("thickness", 5)
         seg_len = self.settings.get("segment_len", 30)
 
@@ -138,8 +139,8 @@ class LightingController(threading.Thread):
         seg_width = m_width / segments_h if segments_h > 0 else m_width
         seg_height = m_height / segments_v if segments_v > 0 else m_height
 
-        print(f"DEBUG: Monitor {monitor_index} - Segments H: {segments_h}, V: {segments_v}, Total: {total_segments}")
-        print(f"DEBUG: Monitor {monitor_index} - Seg W: {seg_width:.2f}, H: {seg_height:.2f}")
+        self._debug_print(f"DEBUG: Monitor {monitor_index} - Segments H: {segments_h}, V: {segments_v}, Total: {total_segments}")
+        self._debug_print(f"DEBUG: Monitor {monitor_index} - Seg W: {seg_width:.2f}, H: {seg_height:.2f}")
 
         canvases = {}; rect_ids = {'top': [], 'bottom': [], 'left': [], 'right': []}
 
@@ -150,14 +151,14 @@ class LightingController(threading.Thread):
             canvases['right'], rect_ids['right'] = self._create_edge_window(f"{thickness}x{m_height}+{m_x + m_width - thickness}+{m_y}",'vertical', segments_v, thickness, seg_height, monitor_index, 'right')
 
             self.monitor_elements[monitor_index] = {'canvases': canvases, 'rect_ids': rect_ids, 'segments_h': segments_h, 'segments_v': segments_v, 'total_segments': total_segments}
-            print(f"DEBUG: LightingController._create_monitor_lights({monitor_index}) - Successfully created windows.")
+            self._debug_print(f"DEBUG: LightingController._create_monitor_lights({monitor_index}) - Successfully created windows.")
         except Exception as e:
              print(f"ERROR: LightingController._create_monitor_lights({monitor_index}) - Failed to create windows: {e}")
              traceback.print_exc()
 
     def _create_edge_window(self, geometry, orientation, num_segments, seg_w, seg_h, monitor_index, edge_name):
         """Helper function to create a single borderless edge window."""
-        print(f"DEBUG: _create_edge_window({monitor_index}, {edge_name}) - Geo: {geometry}")
+        self._debug_print(f"DEBUG: _create_edge_window({monitor_index}, {edge_name}) - Geo: {geometry}")
         if not self.tk_root:
             print(f"ERROR: _create_edge_window({monitor_index}, {edge_name}) - tk_root is None!")
             return None, []
@@ -175,7 +176,7 @@ class LightingController(threading.Thread):
                 x2 = max(x1 + 1, x2); y2 = max(y1 + 1, y2)
                 rect_id = canvas.create_rectangle(x1, y1, x2, y2, fill='black', outline='')
                 rect_ids.append(rect_id)
-            print(f"DEBUG: _create_edge_window({monitor_index}, {edge_name}) - Created {len(rect_ids)} segments.")
+            self._debug_print(f"DEBUG: _create_edge_window({monitor_index}, {edge_name}) - Created {len(rect_ids)} segments.")
             return canvas, rect_ids
         except Exception as e_create:
              print(f"ERROR: _create_edge_window({monitor_index}, {edge_name}) - Exception: {e_create}")
@@ -228,7 +229,7 @@ class LightingController(threading.Thread):
 
             if not self._stop_event.is_set() and self.tk_root and self.tk_root.winfo_exists():
                 self.tk_root.after(delay, self.update_colors)
-            # else: print("DEBUG: update_colors - Not scheduling next update.") # Too noisy
+            else: self._debug_print("DEBUG: update_colors - Not scheduling next update.")
         except tk.TclError as e:
             if "invalid command name" in str(e): pass # print(f"WARNING: update_colors - TclError (widget destroyed): {e}")
             else: print(f"ERROR: update_colors - TclError: {e}"); traceback.print_exc(); self.stop()
@@ -238,8 +239,14 @@ class LightingController(threading.Thread):
 # --- Main Application Class (Simplified) ---
 
 class EdgeRgbAppTerminal:
+    def _debug_print(self, message):
+        if hasattr(self, 'settings') and self.settings.get("debug", False):
+            print(message)
+
     def __init__(self):
-        print("DEBUG: EdgeRgbAppTerminal.__init__ - Start")
+        # Initial debug print using DEFAULT_SETTINGS until settings are loaded
+        if DEFAULT_SETTINGS.get("debug", False):
+            print("DEBUG: EdgeRgbAppTerminal.__init__ - Start")
         self.settings = self.load_settings() # Load non-monitor settings
         self.monitors = []
         try:
@@ -253,18 +260,28 @@ class EdgeRgbAppTerminal:
         self.lighting_thread = None
         self.selected_monitor_indices = []
 
-        print(f"DEBUG: EdgeRgbAppTerminal.__init__ - Settings loaded: {self.settings}")
-        print("DEBUG: EdgeRgbAppTerminal.__init__ - End")
+        self._debug_print(f"DEBUG: EdgeRgbAppTerminal.__init__ - Settings loaded: {self.settings}")
+        self._debug_print("DEBUG: EdgeRgbAppTerminal.__init__ - End")
 
     def load_settings(self):
         """Loads settings, ignoring 'selected_monitors' and 'enabled'."""
-        print(f"DEBUG: load_settings() - Attempting to load '{SETTINGS_FILE}'...")
+        # Check DEFAULT_SETTINGS first as self.settings isn't set yet
+        debug_enabled = DEFAULT_SETTINGS.get("debug", False)
+
+        if debug_enabled:
+            print(f"DEBUG: load_settings() - Attempting to load '{SETTINGS_FILE}'...")
         loaded_settings = {}
         if os.path.exists(SETTINGS_FILE):
             try:
                 with open(SETTINGS_FILE, 'r') as f:
                     loaded_settings = json.load(f)
-                print("DEBUG: load_settings() - File found and loaded.")
+
+                # Update debug_enabled from loaded settings if present
+                if isinstance(loaded_settings, dict) and "debug" in loaded_settings:
+                    debug_enabled = loaded_settings["debug"]
+
+                if debug_enabled:
+                    print("DEBUG: load_settings() - File found and loaded.")
                 if not isinstance(loaded_settings, dict):
                     print(f"ERROR: Invalid format in {SETTINGS_FILE} (not a dict). Using defaults only.")
                     loaded_settings = {}
@@ -276,7 +293,8 @@ class EdgeRgbAppTerminal:
                  traceback.print_exc()
                  loaded_settings = {}
         else:
-            print(f"DEBUG: load_settings() - {SETTINGS_FILE} not found. Using defaults only.")
+            if debug_enabled:
+                print(f"DEBUG: load_settings() - {SETTINGS_FILE} not found. Using defaults only.")
 
         # Apply defaults for keys not found in the file
         final_settings = DEFAULT_SETTINGS.copy() # Start with defaults
@@ -290,7 +308,7 @@ class EdgeRgbAppTerminal:
 
     def save_settings(self):
         """Saves settings, excluding 'selected_monitors' and 'enabled'."""
-        print(f"DEBUG: save_settings() - Saving to '{SETTINGS_FILE}'")
+        self._debug_print(f"DEBUG: save_settings() - Saving to '{SETTINGS_FILE}'")
         settings_to_save = self.settings.copy()
         settings_to_save.pop("selected_monitors", None)
         settings_to_save.pop("enabled", None)
@@ -298,7 +316,7 @@ class EdgeRgbAppTerminal:
         try:
             with open(SETTINGS_FILE, 'w') as f:
                 json.dump(settings_to_save, f, indent=4)
-            print("DEBUG: save_settings() - Save successful.")
+            self._debug_print("DEBUG: save_settings() - Save successful.")
         except Exception as e:
             print(f"ERROR saving settings to {SETTINGS_FILE}: {e}")
             traceback.print_exc()
@@ -385,19 +403,19 @@ class EdgeRgbAppTerminal:
 
     def start_lighting(self):
         """Starts the LightingController thread with current settings and selection."""
-        print("DEBUG: start_lighting() - Entered")
+        self._debug_print("DEBUG: start_lighting() - Entered")
         # Stop previous thread first (if any)
         if self.lighting_thread and self.lighting_thread.is_alive():
-            print("DEBUG: start_lighting() - Previous thread found alive, stopping it.")
+            self._debug_print("DEBUG: start_lighting() - Previous thread found alive, stopping it.")
             self.stop_lighting()
         elif self.lighting_thread:
             self.lighting_thread = None # Clear ref if exists but not alive
 
         if not self.selected_monitor_indices:
-            print("DEBUG: start_lighting() - No monitors selected, not starting thread.")
+            self._debug_print("DEBUG: start_lighting() - No monitors selected, not starting thread.")
             return
 
-        print(f"DEBUG: start_lighting() - Starting thread for monitors: {self.selected_monitor_indices}")
+        self._debug_print(f"DEBUG: start_lighting() - Starting thread for monitors: {self.selected_monitor_indices}")
         try:
             # Pass settings and the selected indices
             self.lighting_thread = LightingController(
@@ -406,35 +424,35 @@ class EdgeRgbAppTerminal:
                 self.selected_monitor_indices.copy() # Pass copy of selection
             )
             self.lighting_thread.start()
-            print("DEBUG: start_lighting() - lighting_thread.start() called.")
+            self._debug_print("DEBUG: start_lighting() - lighting_thread.start() called.")
             time.sleep(0.05)
             if self.lighting_thread.is_alive():
-                print("DEBUG: start_lighting() - lighting_thread is alive after start.")
+                self._debug_print("DEBUG: start_lighting() - lighting_thread is alive after start.")
             else:
                 print("ERROR: start_lighting() - lighting_thread is NOT alive shortly after start.")
         except Exception as e:
             print(f"ERROR: start_lighting() - Exception during thread creation/start: {e}")
             traceback.print_exc()
             self.lighting_thread = None
-        print("DEBUG: start_lighting() - Exiting function.")
+        self._debug_print("DEBUG: start_lighting() - Exiting function.")
 
     def stop_lighting(self):
         """Stops the LightingController thread."""
         thread_to_stop = self.lighting_thread
         if thread_to_stop and thread_to_stop.is_alive():
-            print("DEBUG: stop_lighting() - Thread found alive, attempting stop...")
+            self._debug_print("DEBUG: stop_lighting() - Thread found alive, attempting stop...")
             thread_to_stop.stop()
-            print("DEBUG: stop_lighting() - Joining thread (timeout 2s)...")
+            self._debug_print("DEBUG: stop_lighting() - Joining thread (timeout 2s)...")
             thread_to_stop.join(timeout=2.0)
             if thread_to_stop.is_alive(): print("ERROR: stop_lighting() - Thread did not stop gracefully.")
-            else: print("DEBUG: stop_lighting() - Thread stopped and joined.")
+            else: self._debug_print("DEBUG: stop_lighting() - Thread stopped and joined.")
         # Clear reference
         if self.lighting_thread == thread_to_stop: self.lighting_thread = None
 
 
     def shutdown(self):
         """Performs clean shutdown."""
-        print("DEBUG: shutdown() - Initiating shutdown...")
+        self._debug_print("DEBUG: shutdown() - Initiating shutdown...")
         self.stop_lighting()
         # Save other settings if desired?
         # self.save_settings()
@@ -477,16 +495,20 @@ if __name__ == "__main__":
     print("--- Script Execution Start ---")
     app = None
     try:
-        print("DEBUG: Initializing EdgeRgbAppTerminal...")
+        if DEFAULT_SETTINGS.get("debug", False):
+            print("DEBUG: Initializing EdgeRgbAppTerminal...")
         app = EdgeRgbAppTerminal()
-        print("DEBUG: Starting EdgeRgbAppTerminal.run()...")
+        if app and hasattr(app, 'settings') and app.settings.get("debug", False):
+            print("DEBUG: Starting EdgeRgbAppTerminal.run()...")
         app.run() # Contains the main loop now
-        print("DEBUG: EdgeRgbAppTerminal.run() returned.")
+        if app and hasattr(app, 'settings') and app.settings.get("debug", False):
+            print("DEBUG: EdgeRgbAppTerminal.run() returned.")
     except Exception as e_main:
         print(f"\nFATAL ERROR in main execution scope: {e_main}")
         traceback.print_exc()
         if app:
-             print("DEBUG: Attempting shutdown after fatal error.")
+             if hasattr(app, 'settings') and app.settings.get("debug", False):
+                 print("DEBUG: Attempting shutdown after fatal error.")
              app.shutdown() # Attempt cleanup
     finally:
         # No lock file handling needed in this version
