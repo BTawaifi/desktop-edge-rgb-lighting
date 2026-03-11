@@ -217,7 +217,7 @@ class LightingController(threading.Thread):
                         list_index = (count - 1 - i) if reverse_index else i
                         if 0 <= list_index < len(rect_list):
                             color = self._get_color(current_segment, total_segments, self.hue_offset)
-                            canvas.itemconfig(rect_list[list_index], fill=color)
+                            if canvas.find_withtag(rect_list[list_index]): canvas.itemconfig(rect_list[list_index], fill=color)
                         current_segment += 1
                 update_edge('top', segments_h); update_edge('right', segments_v)
                 update_edge('bottom', segments_h, reverse_index=True); update_edge('left', segments_v, reverse_index=True)
